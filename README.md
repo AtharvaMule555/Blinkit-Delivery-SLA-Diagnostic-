@@ -1,16 +1,30 @@
 # Blinkit Delivery SLA Diagnostic
 
-Full Part A–D working repository for the simulated four-week Mumbai/Bengaluru SLA exercise. See [requirements](docs/requirements.md), [dashboard specification](docs/dashboard_spec.md), [one-page report](docs/one_page_report.md), and [AI log](ai_log.md).
-
-## Verified KPI checkpoints
-- 6,000 orders: 5,616 delivered and 384 cancelled.
-- Delivered-only compliance using `delivery_minutes <= 10`: **79.01%**.
-- Strict `< 10` comparison: **57.75%**.
-- First 7 days: **80.97%**; last 7 days: **76.14%**.
-- Three weakest cells: Whitefield - Lunch **42.63%**; Andheri - Evening **48.49%**; Koramangala - Evening **59.54%**.
+A deterministic, simulated four-week SLA diagnostic for Mumbai and Bengaluru. This repository contains the full Part A–D submission: requirements/KPI definition, SQLite database and SQL, CSV exports, Excel statistics workbook, dashboard specification, one-page decision report, and AI validation log.
 
 ## Reproduce
-Use Python 3.9+ and SQLite 3.25+. Run `python3 generate_data.py`, then execute the SQL scripts in order against `blinkit_sla.db`. The assignment's data are simulated and do not describe real Blinkit operations.
 
-## Submission status
-The Markdown requirements, dashboard specification, report, AI log and SQL query files are committed on `main`. The generated database, five CSV exports and Excel workbook must also be present in the final graded repository; see `answer_key.md` for the exact required files and checkpoints.
+Run with Python 3.9+ and `openpyxl` installed:
+
+```bash
+python3 generate_data.py
+python3 export_data.py
+python3 build_workbook.py
+```
+
+`generate_data.py` creates the fixed-seed SQLite database. `export_data.py` writes the five Part B CSVs directly from that database, and `build_workbook.py` imports those exact CSVs into the four-sheet Excel workbook. Run the SQL files in order against `blinkit_sla.db` using SQLite 3.25+ (window functions are used in `03_segments.sql`). Do not edit exported CSVs by hand.
+
+## KPI
+
+`SUM(within_sla) * 100.0 / COUNT(delivery_minutes)` where `within_sla=1` for `delivery_minutes <= 10`; cancelled orders are excluded. Overall simulated compliance: **79.01%**.
+
+## Repository map
+
+- `docs/requirements.md` — stakeholders, needs, KPI and decisions
+- `generate_data.py`, `export_data.py`, `build_workbook.py`, `blinkit_sla.db`, `verify.sql`, `01_foundations.sql`–`04_trend.sql` — deterministic data generation, exports and SQL
+- `cluster_band_cells.csv`, `daily_compliance.csv`, `category_compliance.csv`, `kpi_summary.csv`, `focus_delivery_minutes.csv` — Part B exports
+- `blinkit_sla_analysis.xlsx` — Part C workbook
+- `docs/dashboard_spec.md`, `docs/one_page_report.md` — Part D outputs
+- `ai_log.md` — AI drafting and validation log
+
+All data are simulated for this exercise and do not describe real Blinkit operations.
