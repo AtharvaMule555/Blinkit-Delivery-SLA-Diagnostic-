@@ -1,0 +1,69 @@
+name: Build and commit assignment artifacts
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "generate_data.py"
+      - "export_data.py"
+      - "build_workbook.py"
+      - ".github/workflows/build-artifacts.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: true
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install workbook dependency
+        run: python -m pip install openpyxl
+      - name: Generate deterministic database
+        run: python generate_data.py
+      - name: Export Part B CSV files
+        run: python export_data.py
+      - name: Build Part C workbook
+        run: python build_workbook.py
+      - name: Validate required outputs
+        run: |
+          python - <<'PY'
+          import csv, sqlite3
+          from pathlib import Path
+          import openpyxl
+          db=sqlite3.connect("blinkit_sla.db")
+          assert db.execute("select count(*) from dark_stores").fetchone()[0] == 13
+          assert db.execute("select count(*) from hour_bands").fetchone()[0] == 17
+          assert db.execute("select count(*) from orders").fetchone()[0] == 6000
+          assert dict(db.execute("select status,count(*) from orders group by status")) == {"Cancelled":384,"Delivered":5616}
+          assert db.execute("select round(sum(within_sla)*100.0/count(delivery_minutes),2) from orders").fetchone()[0] == 79.01
+          expected={"cluster_band_cells.csv":24,"daily_compliance.csv":28,"category_compliance.csv":5,"kpi_summary.csv":1,"focus_delivery_minutes.csv":780}
+          for name,n in expected.items():
+              with open(name,newline="",encoding="utf-8") as f:
+                  rows=list(csv.reader(f))
+              assert len(rows)-1 == n, (name,len(rows)-1,n)
+          wb=openpyxl.load_workbook("blinkit_sla_analysis.xlsx",data_only=False)
+          assert wb.sheetnames == ["Focus Minutes","Cells","Cell Stats","Heat Table"]
+          assert wb["Cell Stats"]["Q2"].value.startswith("=XLOOKUP(")
+          print("All required artifacts validated.")
+          PY
+      - name: Commit generated database, exports and workbook
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add blinkit_sla.db cluster_band_cells.csv daily_compliance.csv category_compliance.csv kpi_summary.csv focus_delivery_minutes.csv blinkit_sla_analysis.xlsx
+          if git diff --cached --quiet; then
+            echo "Generated artifacts already current."
+          else
+            git commit -m "Add generated SQLite, CSV exports and Excel workbook"
+            git push origin HEAD:main
+          fi
