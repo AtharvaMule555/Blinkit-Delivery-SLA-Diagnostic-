@@ -28,3 +28,8 @@ python3 build_workbook.py
 - `ai_log.md` — AI drafting and validation log
 
 All data are simulated for this exercise and do not describe real Blinkit operations.
+
+
+## Automated artifact build
+
+The `Build and commit assignment artifacts` GitHub Actions workflow regenerates the fixed-seed SQLite database, all five CSV exports and the Excel workbook on pushes to `main`, validates their required row counts, and commits the generated binary files back to this branch.
